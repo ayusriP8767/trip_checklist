@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multi-Stop Trip Checklist</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1f2a30;--mut:#69767d;--line:#e2ddd0;--acc:#1f6f6b;--acc-ink:#fff;--done:#a6b0b4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14191c;--card:#1e2529;--ink:#eef1f2;--mut:#93a0a6;--line:#2f393e;--acc:#4fb8b1;--acc-ink:#0c1415;--done:#5c6a70;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14191c;--card:#1e2529;--ink:#eef1f2;--mut:#93a0a6;--line:#2f393e;--acc:#4fb8b1;--acc-ink:#0c1415;--done:#5c6a70;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif;min-height:100%}
+main{max-width:620px;margin:0 auto;padding:32px 18px 56px}
+h1{font-size:32px;line-height:1.15;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 22px;font-family:system-ui,sans-serif;font-size:14px}
+form{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:10px}
+form .note{grid-column:1/-1}
+input{font:inherit;font-family:system-ui,sans-serif;font-size:15px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+button{font-family:system-ui,sans-serif;font-size:14px;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
+button.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600;padding:11px 18px}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px;font-family:system-ui,sans-serif;font-size:14px;color:var(--mut)}
+.prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:14px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:grid;grid-template-columns:auto auto 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.n{width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font:600 13px system-ui,sans-serif}
+li input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.t b{display:block;font-weight:600}.t small{color:var(--mut);font-family:system-ui,sans-serif;font-size:13px}
+li.done .t{color:var(--done);text-decoration:line-through}li.done .n{background:var(--done)}
+.act{display:flex;gap:4px}.act button{padding:6px 9px;line-height:1}
+.empty{text-align:center;color:var(--mut);padding:36px 12px;border:1px dashed var(--line);border-radius:10px;font-family:system-ui,sans-serif}
+.link{border:0;background:none;color:var(--acc);text-decoration:underline;padding:0}
+@media(max-width:480px){li{grid-template-columns:auto auto 1fr}.act{grid-column:1/-1;justify-content:flex-end}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Multi-stop trip checklist</h1>
+  <p class="sub">Add stops, put them in the order you'll visit them, and tick each one off as you go.</p>
+  <form id="f">
+    <input id="name" required maxlength="80" placeholder="Stop name, e.g. Pahalgam" aria-label="Stop name">
+    <button class="primary">Add stop</button>
+    <input id="note" class="note" maxlength="120" placeholder="Note (optional), e.g. lunch here" aria-label="Note">
+  </form>
+  <div class="bar"><span id="count"></span><button class="link" id="clear">Remove completed</button></div>
+  <div class="prog"><i id="bar"></i></div>
+  <ol id="list"></ol>
+</main>
+<script>
+var KEY="trip_checklist_stops", stops=[];
+try{stops=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){stops=[]}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(stops))}catch(e){}}
+function render(){
+  var list=document.getElementById("list");
+  list.innerHTML="";
+  if(!stops.length){
+    var p=document.createElement("div");p.className="empty";
+    p.textContent="No stops yet. Add your first stop above.";
+    list.replaceWith(p);p.id="list";
+  } else if(list.tagName!=="OL"){
+    var o=document.createElement("ol");o.id="list";list.replaceWith(o);list=o;
+  }
+  var done=stops.filter(function(s){return s.done}).length;
+  document.getElementById("count").textContent=done+" of "+stops.length+" stops done";
+  document.getElementById("bar").style.width=(stops.length?done/stops.length*100:0)+"%";
+  document.getElementById("clear").hidden=!done;
+  if(!stops.length)return;
+  stops.forEach(function(s,i){
+    var li=document.createElement("li");if(s.done)li.className="done";
+    var cb=document.createElement("input");cb.type="checkbox";cb.checked=s.done;
+    cb.setAttribute("aria-label","Mark "+s.name+" as done");
+    cb.onchange=function(){s.done=cb.checked;save();render()};
+    var n=document.createElement("span");n.className="n";n.textContent=i+1;
+    var t=document.createElement("div");t.className="t";
+    var b=document.createElement("b");b.textContent=s.name;t.appendChild(b);
+    if(s.note){var sm=document.createElement("small");sm.textContent=s.note;t.appendChild(sm)}
+    var act=document.createElement("div");act.className="act";
+    [["\u2191","Move up",-1],["\u2193","Move down",1],["\u2715","Delete",0]].forEach(function(a){
+      var bt=document.createElement("button");bt.type="button";bt.textContent=a[0];
+      bt.setAttribute("aria-label",a[1]+": "+s.name);
+      if(a[2]&&(i+a[2]<0||i+a[2]>=stops.length))bt.disabled=true;
+      bt.onclick=function(){
+        if(a[2]){var j=i+a[2],x=stops[i];stops[i]=stops[j];stops[j]=x}
+        else stops.splice(i,1);
+        save();render();
+      };
+      act.appendChild(bt);
+    });
+    li.append(n,cb,t,act);list.appendChild(li);
+  });
+}
+document.getElementById("f").onsubmit=function(e){
+  e.preventDefault();
+  var name=document.getElementById("name"),note=document.getElementById("note");
+  var v=name.value.trim();if(!v)return;
+  stops.push({name:v,note:note.value.trim(),done:false});
+  name.value="";note.value="";save();render();name.focus();
+};
+document.getElementById("clear").onclick=function(){
+  stops=stops.filter(function(s){return !s.done});save();render();
+};
+render();
+</script>
+</body>
+</html>
